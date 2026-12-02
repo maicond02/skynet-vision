@@ -15,13 +15,25 @@ export type MonitoringSettings = {
   emergency_call_interval: number;
 };
 
+export type Incident = {
+  id?: string | number;
+  source?: "example" | "backend";
+  date: string;
+  time: string;
+  severity: StatusLevel;
+  confidence: number;
+  detections: number;
+  message: string;
+};
+
 export type IncidentsResponse = {
-  incidents: Array<{
-    date: string;
-    time: string;
-    severity: StatusLevel;
-    confidence: number;
-    detections: number;
-    message: string;
-  }>;
+  incidents: Incident[];
+};
+
+export type IncidentHistory = IncidentsResponse & {
+  lastSyncedAt: string | null;
+};
+
+export type IncidentHistoryResponse = IncidentHistory & {
+  syncStatus: "online" | "offline";
 };

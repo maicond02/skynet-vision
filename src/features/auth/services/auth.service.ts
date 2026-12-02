@@ -9,6 +9,7 @@ import type {
 import { loginAuthApi, registerAuthApi } from "./auth.api";
 
 const USERS_STORAGE_KEY = "skynet-vision:auth-users";
+const TEST_USERS_SEED_KEY = "skynet-vision:auth-test-users-seeded:v1";
 const SESSION_STORAGE_KEY = "skynet-vision:auth-session";
 const LEGACY_TOKEN_KEY = "token";
 const LEGACY_USER_KEY = "user";
@@ -70,7 +71,38 @@ function createToken() {
 }
 
 function readUsers() {
-	return readJson<AuthUser[]>(USERS_STORAGE_KEY, []);
+	const users = readJson<AuthUser[]>(USERS_STORAGE_KEY, []);
+
+	if (
+		process.env.NODE_ENV !== "development" ||
+		!isBrowser() ||
+		window.localStorage.getItem(TEST_USERS_SEED_KEY)
+	) {
+		return users;
+	}
+
+	const testUsers = [
+		{ name: "Admin", email: "admin@skynet.com" },
+		{ name: "Maicon", email: "maicon@skynet.com" },
+		{ name: "Leonardo", email: "leonardo@skynet.com" },
+		{ name: "João", email: "joao@skynet.com" },
+		{ name: "Vinicius", email: "vinicius@skynet.com" },
+	];
+	const createdAt = new Date().toISOString();
+	const missingUsers: AuthUser[] = testUsers
+		.filter(({ email }) => !users.some((user) => normalizeEmail(user.email) === email))
+		.map((user) => ({
+			...user,
+			id: `test-user-${user.email.split("@")[0]}`,
+			password: "123456789",
+			createdAt,
+		}));
+	const seededUsers = [...users, ...missingUsers];
+
+	writeUsers(seededUsers);
+	window.localStorage.setItem(TEST_USERS_SEED_KEY, "true");
+
+	return seededUsers;
 }
 
 function writeUsers(users: AuthUser[]) {

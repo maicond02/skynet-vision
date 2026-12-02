@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "primereact/button";
 import { Tag } from "primereact/tag";
@@ -13,6 +13,7 @@ import type {
 
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import { useAppSettings } from "../../features/settings/hooks/use-app-settings";
 
 function getFormattedDate() {
 	return new Date().toLocaleDateString("pt-BR", {
@@ -43,6 +44,8 @@ function getSeverityTag(level: StatusLevel) {
 }
 
 export default function DashboardPage() {
+	const { autoRefresh, statusRefreshSeconds } = useAppSettings();
+	const statusPending = useRef(false);
 	const videoFeedUrl = monitoringService.getVideoFeedUrl();
 
 	const [currentTime, setCurrentTime] = useState(getFormattedTime());
@@ -64,10 +67,10 @@ export default function DashboardPage() {
 
 	const connectionClassName = isConnected ? "text-green-400" : "text-red-400";
 
-	async function fetchStatus() {
-		try {
-			const data = await monitoringService.getStatusView();
-
+	const fetchStatus = useCallback(() => {
+		if (statusPending.current) return;
+		statusPending.current = true;
+		void monitoringService.getStatusView().then((data) => {
 			setStatus((current) => ({
 				level: data.level ?? current.level,
 				max_confidence: data.max_confidence ?? current.max_confidence,
@@ -77,7 +80,7 @@ export default function DashboardPage() {
 			}));
 
 			setIsConnected(true);
-		} catch (error) {
+		}).catch((error) => {
 			console.error("Erro ao atualizar status:", error);
 
 			setStatus((current) => ({
@@ -87,13 +90,17 @@ export default function DashboardPage() {
 			}));
 
 			setIsConnected(false);
-		}
-	}
+		}).finally(() => {
+			statusPending.current = false;
+		});
+	}, []);
 
 	useEffect(() => {
 		fetchStatus();
 
-		const statusIntervalId = window.setInterval(fetchStatus, 1500);
+		const statusIntervalId = autoRefresh
+			? window.setInterval(fetchStatus, statusRefreshSeconds * 1000)
+			: null;
 
 		const timeIntervalId = window.setInterval(() => {
 			setCurrentTime(getFormattedTime());
@@ -101,10 +108,10 @@ export default function DashboardPage() {
 		}, 1000);
 
 		return () => {
-			window.clearInterval(statusIntervalId);
+			if (statusIntervalId !== null) window.clearInterval(statusIntervalId);
 			window.clearInterval(timeIntervalId);
 		};
-	}, []);
+	}, [fetchStatus, autoRefresh, statusRefreshSeconds]);
 
 	return (
 		<div className="dashboard-page min-h-screen bg-black text-white">

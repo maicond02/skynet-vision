@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "primereact/button";
 import { Tag } from "primereact/tag";
+import { Paginator } from "primereact/paginator";
 
 import Sidebar from "../Dashboard/Sidebar";
 import Topbar from "../Dashboard/Topbar";
-import { monitoringService } from "../../features/monitoring/services/monitoring.service";
-import type {
-  IncidentsResponse,
-  StatusLevel,
-} from "../../features/monitoring/types/monitoring.types";
+import { useIncidents } from "../../features/monitoring/hooks/use-incidents";
+import { getIncidentKey, parseIncidentDate } from "../../features/monitoring/services/incident-history.service";
+import type { StatusLevel } from "../../features/monitoring/types/monitoring.types";
+import { useAppSettings } from "../../features/settings/hooks/use-app-settings";
+import type { ReportPeriod } from "../../features/settings/services/app-settings.service";
 
-type Incident = IncidentsResponse["incidents"][number];
-type Period = "7" | "30" | "90" | "all";
+type Period = ReportPeriod;
 
 const periods: { value: Period; label: string }[] = [
   { value: "7", label: "7 dias" },
@@ -28,20 +28,6 @@ const severityLabels: Record<string, string> = {
   NONE: "Sem risco",
   ERROR: "Erro",
 };
-
-function parseIncidentDate(value: string): Date | null {
-  const match = value.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$|^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!match) return null;
-
-  const year = Number(match[1] ?? match[6]);
-  const month = Number(match[2] ?? match[5]);
-  const day = Number(match[3] ?? match[4]);
-  const date = new Date(year, month - 1, day);
-
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-    ? date
-    : null;
-}
 
 function getConfidencePercentage(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -62,48 +48,11 @@ function formatCsvCell(value: string | number): string {
 }
 
 export default function ReportsMain() {
-  const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [period, setPeriod] = useState<Period>("30");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [today, setToday] = useState<Date | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    monitoringService.getIncidents()
-      .then((data) => {
-        if (!active) return;
-        setIncidents(Array.isArray(data.incidents) ? data.incidents : []);
-        setLastUpdated(new Date());
-        setToday(new Date());
-      })
-      .catch(() => {
-        if (active) setError("Não foi possível carregar os incidentes. Tente atualizar o relatório.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => { active = false; };
-  }, []);
-
-  async function refreshReport() {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await monitoringService.getIncidents();
-      setIncidents(Array.isArray(data.incidents) ? data.incidents : []);
-      setLastUpdated(new Date());
-      setToday(new Date());
-    } catch {
-      setError("Não foi possível atualizar os incidentes. Os dados anteriores foram mantidos.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { incidents, loading, lastUpdated, today, refresh: refreshReport } = useIncidents();
+  const preferences = useAppSettings();
+  const [selectedPeriod, setPeriod] = useState<Period | null>(null);
+  const period = selectedPeriod ?? preferences.reportPeriod;
+  const [first, setFirst] = useState(0);
 
   const filteredIncidents = useMemo(() => {
     if (period === "all" || !today) return incidents;
@@ -151,12 +100,11 @@ export default function ReportsMain() {
     });
   }, [filteredIncidents, today]);
 
-  const sortedIncidents = useMemo(() => [...filteredIncidents].sort((a, b) => {
-    const first = parseIncidentDate(a.date)?.getTime() ?? 0;
-    const second = parseIncidentDate(b.date)?.getTime() ?? 0;
-    if (second !== first) return second - first;
-    return b.time.localeCompare(a.time);
-  }), [filteredIncidents]);
+  const sortedIncidents = filteredIncidents;
+  const pageStart = Math.min(
+    Math.floor(first / preferences.pageSize) * preferences.pageSize,
+    Math.max(0, Math.ceil(sortedIncidents.length / preferences.pageSize) - 1) * preferences.pageSize,
+  );
 
   function exportCsv() {
     const rows = [
@@ -196,7 +144,7 @@ export default function ReportsMain() {
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">Análise operacional</p>
               <h1 className="m-0 text-2xl font-bold text-slate-200 md:text-3xl">Relatórios</h1>
-              <p className="mt-2 text-sm text-white/60">Resumo dos incidentes registrados pelo monitoramento.</p>
+              <p className="mt-2 text-sm text-white/60">Histórico integrado de incidentes. {preferences.autoRefresh ? `Atualização automática a cada ${preferences.incidentRefreshSeconds} segundos.` : "Atualização manual."}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 max-[380px]:[&>.p-button]:w-full">
               <Button icon="pi pi-refresh" label="Atualizar" outlined onClick={refreshReport} disabled={loading} />
@@ -210,7 +158,7 @@ export default function ReportsMain() {
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => setPeriod(option.value)}
+                  onClick={() => { setPeriod(option.value); setFirst(0); }}
                   aria-pressed={period === option.value}
                   className={`reports-period rounded-full border px-4 py-2 text-sm transition-colors ${period === option.value
                     ? "border-sky-400/50 bg-sky-400/15 font-semibold text-sky-300"
@@ -221,11 +169,9 @@ export default function ReportsMain() {
               ))}
             </div>
             <p className="m-0 text-xs text-white/50">
-              {lastUpdated ? `Atualizado em ${lastUpdated.toLocaleString("pt-BR")}` : "Aguardando dados"}
+              {lastUpdated ? `Atualizado em ${lastUpdated.toLocaleString("pt-BR")}` : "Carregando..."}
             </p>
           </div>
-
-          {error && <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
@@ -313,8 +259,8 @@ export default function ReportsMain() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
-                    {sortedIncidents.map((incident, index) => (
-                      <tr key={`${incident.date}-${incident.time}-${index}`} className="hover:bg-white/[0.035]">
+                    {sortedIncidents.slice(pageStart, pageStart + preferences.pageSize).map((incident) => (
+                      <tr key={getIncidentKey(incident)} className="hover:bg-white/[0.035]">
                         <td className="whitespace-nowrap px-5 py-4 text-white/70">{incident.date} · {incident.time}</td>
                         <td className="px-5 py-4"><Tag value={severityLabels[incident.severity] ?? incident.severity} severity={getSeverityTag(incident.severity)} /></td>
                         <td className="px-5 py-4 text-white/70">{getConfidencePercentage(incident.confidence).toFixed(1)}%</td>
@@ -325,6 +271,9 @@ export default function ReportsMain() {
                   </tbody>
                 </table>
               </div>
+            )}
+            {sortedIncidents.length > preferences.pageSize && (
+              <Paginator first={pageStart} rows={preferences.pageSize} totalRecords={sortedIncidents.length} onPageChange={(event) => setFirst(event.first)} />
             )}
           </section>
         </main>

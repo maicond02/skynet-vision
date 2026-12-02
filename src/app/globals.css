@@ -25,6 +25,92 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.theme-dark .dashboard-page .p-paginator {
+  background: #000 !important;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.theme-dark .dashboard-page .p-paginator button {
+  background: #000 !important;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.theme-dark .dashboard-page .p-paginator .p-paginator-page.p-highlight {
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+}
+
+.theme-dark .dashboard-page .p-paginator button:not(:disabled):hover {
+  color: #fff;
+}
+
+.theme-light .dashboard-page .p-paginator {
+  background: #fff !important;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #475569;
+}
+
+.theme-light .dashboard-page .p-paginator button {
+  background: #fff !important;
+  color: #475569;
+}
+
+.theme-light .dashboard-page .p-paginator button:not(:disabled):hover {
+  background: #f1f5f9 !important;
+  color: #0f172a;
+}
+
+.theme-light .dashboard-page .p-paginator .p-paginator-page.p-highlight {
+  background: #e0f2fe !important;
+  border: 1px solid rgba(2, 132, 199, 0.3);
+  color: #0369a1;
+}
+
+.config-page .config-input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.75rem;
+  background: #000;
+  color: #fff;
+  color-scheme: dark;
+  font-size: 0.875rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.config-page .config-input:focus,
+.config-page .config-switch:focus-visible {
+  outline: none;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+}
+
+.config-page .config-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.config-page .config-input[readonly] {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.theme-dark .config-page .p-button.p-button-outlined {
+  background: #000;
+}
+
+.theme-light .config-page .config-input {
+  background: #fff;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a;
+  color-scheme: light;
+}
+
+.theme-light .config-page .config-input[readonly] {
+  color: #64748b;
+}
+
 /* Tema claro das telas públicas (home, login e register). */
 .theme-light {
   color-scheme: light;
@@ -387,6 +473,222 @@ body {
 
 .dashboard-user-menu-light .p-menuitem-link:hover {
   background: #f1f5f9 !important;
+}
+
+.notifications-trigger {
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+}
+
+.notifications-trigger:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.theme-light .notifications-trigger {
+  color: #475569;
+}
+
+.theme-light .notifications-trigger:hover {
+  background: #f1f5f9;
+}
+
+.notifications-popover.p-overlaypanel {
+  --notifications-background: #000;
+  --notifications-text: #f8fafc;
+  --notifications-muted: #94a3b8;
+  --notifications-border: rgba(255, 255, 255, 0.15);
+  --notifications-hover: #111;
+  --notifications-accent: #38bdf8;
+  width: min(390px, calc(100vw - 32px));
+  background: var(--notifications-background);
+  color: var(--notifications-text);
+  border: 1px solid var(--notifications-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+
+.notifications-popover-light.p-overlaypanel {
+  --notifications-background: #fff;
+  --notifications-text: #0f172a;
+  --notifications-muted: #64748b;
+  --notifications-border: #e2e8f0;
+  --notifications-hover: #f8fafc;
+  --notifications-accent: #0369a1;
+}
+
+@media (max-width: 640px) {
+  .notifications-popover.p-overlaypanel {
+    left: 16px !important;
+  }
+}
+
+.notifications-popover.p-overlaypanel::before {
+  border-bottom-color: var(--notifications-border);
+}
+
+.notifications-popover.p-overlaypanel::after {
+  border-bottom-color: var(--notifications-background);
+}
+
+.notifications-popover.p-overlaypanel-flipped::before {
+  border-top-color: var(--notifications-border);
+}
+
+.notifications-popover.p-overlaypanel-flipped::after {
+  border-top-color: var(--notifications-background);
+}
+
+.notifications-popover .p-overlaypanel-content {
+  padding: 0;
+}
+
+.notifications-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px;
+  border-bottom: 1px solid var(--notifications-border);
+}
+
+.notifications-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.notifications-heading p {
+  margin: 5px 0 0;
+  color: var(--notifications-muted);
+  font-size: 0.75rem;
+}
+
+.notifications-close {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--notifications-muted);
+  cursor: pointer;
+}
+
+.notifications-close:hover {
+  background: var(--notifications-hover);
+  color: var(--notifications-text);
+}
+
+.notifications-list {
+  max-height: min(360px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notifications-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notifications-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.notifications-item:hover {
+  background: var(--notifications-hover);
+}
+
+.notifications-list li + li {
+  border-top: 1px solid var(--notifications-border);
+}
+
+.notifications-icon {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--notifications-border);
+  border-radius: 10px;
+  color: var(--notifications-accent);
+}
+
+.notifications-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--notifications-muted);
+  font-size: 0.65rem;
+}
+
+.notifications-meta .p-tag {
+  font-size: 0.65rem;
+}
+
+.notifications-description {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notifications-empty {
+  padding: 32px 18px;
+  text-align: center;
+  color: var(--notifications-muted);
+  font-size: 0.8rem;
+}
+
+.notifications-empty > .pi {
+  font-size: 1.5rem;
+}
+
+.notifications-view-all {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--notifications-border);
+  border-radius: 0 0 14px 14px;
+  color: var(--notifications-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notifications-view-all:hover {
+  background: var(--notifications-hover);
+}
+
+.notifications-trigger:focus-visible,
+.notifications-item:focus-visible,
+.notifications-close:focus-visible,
+.notifications-view-all:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.incident-card {
+  scroll-margin-top: 10rem;
+}
+
+.theme-dark .dashboard-page .incident-card-selected,
+.theme-light .dashboard-page main .incident-card-selected {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+  outline: none;
 }
 
 /* O Dialog do PrimeReact é renderizado fora da árvore visual do provider. */

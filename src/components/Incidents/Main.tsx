@@ -1,20 +1,19 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "primereact/button";
 import { Tag } from "primereact/tag";
+import { Paginator } from "primereact/paginator";
 
-import { monitoringService } from "../../features/monitoring/services/monitoring.service";
-import type {
-	IncidentsResponse,
-	StatusLevel,
-} from "../../features/monitoring/types/monitoring.types";
+import { useIncidents } from "../../features/monitoring/hooks/use-incidents";
+import { getIncidentKey } from "../../features/monitoring/services/incident-history.service";
+import type { StatusLevel } from "../../features/monitoring/types/monitoring.types";
+import { useAppSettings } from "../../features/settings/hooks/use-app-settings";
 
 import Sidebar from "../Dashboard/Sidebar";
 import Topbar from "../Dashboard/Topbar";
-
-type Incident = IncidentsResponse["incidents"][number];
 
 function getSeverityTag(level: StatusLevel) {
 	switch (level) {
@@ -37,34 +36,33 @@ function formatConfidence(confidence: number) {
 	return `${normalized.toFixed(1)}%`;
 }
 
-export default function IncidentsPage() {
-	const [incidents, setIncidents] = useState<Incident[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-
-	async function fetchIncidents() {
-		setLoading(true);
-		setError(null);
-
-		try {
-			const data = await monitoringService.getIncidents();
-			setIncidents(Array.isArray(data.incidents) ? data.incidents : []);
-		} catch (err) {
-			console.error("Erro ao buscar incidentes:", err);
-			setError("Falha ao buscar incidentes");
-			setIncidents([]);
-		} finally {
-			setLoading(false);
-		}
-	}
+export default function IncidentsPage({ selectedIncidentKey = null }: { selectedIncidentKey?: string | null }) {
+	const router = useRouter();
+	const { incidents, loading, refresh } = useIncidents();
+	const { pageSize, autoRefresh, incidentRefreshSeconds } = useAppSettings();
+	const [first, setFirst] = useState(0);
+	const selectedIncident = useRef<HTMLElement>(null);
+	const lastFocusedKey = useRef<string | null>(null);
+	const selectedIndex = selectedIncidentKey
+		? incidents.findIndex((incident) => getIncidentKey(incident) === selectedIncidentKey)
+		: -1;
+	const requestedStart = selectedIndex >= 0 ? Math.floor(selectedIndex / pageSize) * pageSize : first;
+	const pageStart = Math.min(
+		Math.floor(requestedStart / pageSize) * pageSize,
+		Math.max(0, Math.ceil(incidents.length / pageSize) - 1) * pageSize,
+	);
 
 	useEffect(() => {
-		fetchIncidents();
-	}, []);
-
-	const reversedIncidents = useMemo(() => {
-		return incidents.slice().reverse();
-	}, [incidents]);
+		if (!selectedIncidentKey) {
+			lastFocusedKey.current = null;
+			return;
+		}
+		const card = selectedIncident.current;
+		if (!card || lastFocusedKey.current === selectedIncidentKey) return;
+		lastFocusedKey.current = selectedIncidentKey;
+		card.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+		card.focus({ preventScroll: true });
+	}, [selectedIncidentKey, selectedIndex, pageStart]);
 
 	return (
 		<div className="dashboard-page min-h-screen bg-black text-white">
@@ -80,7 +78,7 @@ export default function IncidentsPage() {
 								Incidentes
 							</h1>
 							<p className="mt-1 text-sm text-white/60">
-								Histórico de alertas e eventos detectados.
+								Histórico de alertas e eventos detectados. {autoRefresh ? `Atualização automática a cada ${incidentRefreshSeconds} segundos.` : "Atualização manual."}
 							</p>
 						</div>
 
@@ -88,7 +86,7 @@ export default function IncidentsPage() {
 							icon="pi pi-refresh"
 							label="Atualizar"
 							outlined
-							onClick={fetchIncidents}
+							onClick={refresh}
 							disabled={loading}
 						/>
 					</section>
@@ -102,20 +100,17 @@ export default function IncidentsPage() {
 								</h2>
 							</div>
 							<div className="text-xs text-white/60">
-								{loading
+								{loading && !incidents.length
 									? "Carregando..."
-									: `${reversedIncidents.length} item(ns)`}
+									: `${incidents.length} item(ns)`}
 							</div>
 						</div>
 
 						<div className="p-4 sm:p-6">
-							{error ? (
-								<div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
-									{error}
-								</div>
-							) : null}
-
-							{!error && !loading && reversedIncidents.length === 0 ? (
+							{selectedIncidentKey && selectedIndex < 0 && !loading && (
+								<p role="status" className="mb-4 text-sm text-white/60">O incidente selecionado não está disponível neste histórico.</p>
+							)}
+							{!loading && incidents.length === 0 ? (
 								<div className="flex flex-col items-center justify-center gap-3 py-14">
 									<i className="pi pi-inbox text-4xl text-white/20" />
 									<p className="m-0 text-sm text-white/40">
@@ -124,12 +119,16 @@ export default function IncidentsPage() {
 								</div>
 							) : null}
 
-							{reversedIncidents.length ? (
+							{incidents.length ? (
 								<div className="flex flex-col gap-3">
-									{reversedIncidents.map((incident, index) => (
-										<div
-											key={`${incident.date}-${incident.time}-${index}`}
-											className="rounded-lg border border-white/10 bg-black/20 p-4 transition hover:border-sky-400/20 hover:bg-black/30"
+									{incidents.slice(pageStart, pageStart + pageSize).map((incident) => (
+										<article
+											key={getIncidentKey(incident)}
+											id={getIncidentKey(incident) === selectedIncidentKey ? "selected-incident" : undefined}
+											ref={getIncidentKey(incident) === selectedIncidentKey ? selectedIncident : undefined}
+											tabIndex={getIncidentKey(incident) === selectedIncidentKey ? -1 : undefined}
+											aria-label={`Incidente de ${incident.date} às ${incident.time}`}
+											className={`incident-card rounded-lg border border-white/10 bg-black/20 p-4 transition hover:border-sky-400/20 hover:bg-black/30 ${getIncidentKey(incident) === selectedIncidentKey ? "incident-card-selected" : ""}`}
 										>
 											<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 												<div className="flex flex-wrap items-center gap-3">
@@ -145,6 +144,7 @@ export default function IncidentsPage() {
 														severity={getSeverityTag(incident.severity)}
 														value={incident.severity}
 													/>
+													{getIncidentKey(incident) === selectedIncidentKey && <span className="text-xs font-semibold text-sky-300">Incidente selecionado</span>}
 												</div>
 
 												<div className="flex flex-wrap items-center gap-4 text-xs text-white/70">
@@ -164,11 +164,17 @@ export default function IncidentsPage() {
 													{incident.message}
 												</p>
 											) : null}
-										</div>
+										</article>
 									))}
 								</div>
 							) : null}
 						</div>
+						{incidents.length > pageSize && (
+							<Paginator first={pageStart} rows={pageSize} totalRecords={incidents.length} onPageChange={(event) => {
+								setFirst(event.first);
+								if (selectedIncidentKey) router.replace("/incidents", { scroll: false });
+							}} />
+						)}
 					</section>
 				</main>
 			</div>

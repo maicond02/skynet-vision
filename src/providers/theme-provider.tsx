@@ -11,6 +11,7 @@ type Theme = "dark" | "light";
 
 type ThemeContextValue = {
     theme: Theme;
+    setTheme: (theme: Theme) => void;
     toggleTheme: () => void;
 };
 
@@ -45,6 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const theme = useSyncExternalStore(subscribeToTheme, getStoredTheme, (): Theme => "dark");
     const value: ThemeContextValue = {
         theme,
+        setTheme: setStoredTheme,
         toggleTheme: () => setStoredTheme(theme === "dark" ? "light" : "dark"),
     };
 

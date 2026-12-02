@@ -142,7 +142,51 @@ npm run dev     # Ambiente de desenvolvimento
 npm run build   # Build de producao
 npm start       # Servidor de producao
 npm run lint    # Lint do codigo
+npm test        # Testes do historico e das configuracoes
 ```
+
+### Histórico de incidentes para teste
+
+Ao executar `npm run dev`, o navegador recebe 100 incidentes de exemplo dos
+90 dias anteriores, com data, horário, severidade, confiança, detecções e
+descrição. A base é criada uma única vez e fica salva no `localStorage` do
+navegador. A origem é mantida internamente para a integração; a interface e o
+CSV apresentam uma lista única de incidentes. Os exemplos não são criados
+automaticamente em produção.
+
+As telas de incidentes e relatórios consultam `/api/monitoring/incidents`
+a cada 15 segundos por padrão e acumulam os registros recebidos, mantendo o histórico
+anterior mesmo quando a API retorna apenas eventos recentes ou fica offline.
+O botão **Atualizar** também solicita uma sincronização. Esse histórico é local
+ao navegador; a persistência compartilhada entre dispositivos cabe ao backend.
+
+O contrato da API continua sendo `{ incidents: [...] }`, com os campos `date`,
+`time`, `severity`, `confidence`, `detections` e `message`. Datas podem usar
+`YYYY-MM-DD` ou `DD/MM/YYYY`, e horários `HH:mm` ou `HH:mm:ss`. Recomenda-se
+enviar também um `id` estável por incidente para atualizar seus dados sem
+duplicação. Sem ID, a identificação usa data, horário, severidade e descrição.
+
+Os indicadores, gráficos, filtros de período e o CSV dos relatórios usam essa
+mesma lista, incluindo os exemplos e os eventos do backend. Selecione
+**Todo o período** para visualizar os 100 exemplos; as tabelas exibem 10
+registros por página por padrão e o CSV exporta todos os registros do período selecionado.
+
+### Configurações do painel e do monitoramento
+
+A página **Configurações** permite salvar tema, registros por página (10, 20
+ou 50), período inicial dos relatórios e preferências de atualização neste
+navegador. A atualização automática pode ser pausada; os intervalos de
+incidentes/relatórios e de status são ajustáveis separadamente.
+
+O tempo limite de resposta vale para as solicitações de monitoramento. O
+endereço do servidor é exibido para consulta e continua definido pela variável
+`NEXT_PUBLIC_API_BASE_URL`. O botão **Testar conexão** consulta o status do serviço.
+
+Pasta de gravação e intervalos de Telegram e emergência são consultados em
+`/settings` e enviados a `/update_settings`. Alterações feitas sem
+conexão ficam pendentes no navegador, sem confirmação falsa de envio. Use
+**Recarregar** ou abra novamente as configurações para tentar sincronizar.
+**Restaurar padrões** apenas preenche o formulário; é preciso salvar para aplicar.
 
 ## 🔐 Etica, Privacidade e Seguranca
 

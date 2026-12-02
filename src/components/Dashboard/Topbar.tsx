@@ -1,10 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Avatar } from "primereact/avatar";
-import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
 import { Menu } from "primereact/menu";
 import type { Menu as MenuType } from "primereact/menu";
@@ -14,6 +13,7 @@ import {
 	logoutLocalUser,
 } from "../../features/auth/services/auth.service";
 import { useTheme } from "../../providers/theme-provider";
+import Notifications from "./Notifications";
 
 const searchPages = [
 	{ label: "Dashboard", route: "/dashboard", icon: "pi-home", keywords: "inicio monitoramento cameras status" },
@@ -27,12 +27,22 @@ function normalizeSearch(value: string) {
 	return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
+function getUserInitial() {
+	const user = getAuthenticatedUser();
+	return user ? (user.name || user.email).charAt(0).toUpperCase() : "U";
+}
+
+function subscribeToUser(listener: () => void) {
+	window.addEventListener("storage", listener);
+	return () => window.removeEventListener("storage", listener);
+}
+
 export default function Topbar() {
 	const router = useRouter();
 	const { theme, toggleTheme } = useTheme();
 	const menuRef = useRef<MenuType>(null);
 	const searchRef = useRef<HTMLDivElement>(null);
-	const [userInitial, setUserInitial] = useState("U");
+	const userInitial = useSyncExternalStore(subscribeToUser, getUserInitial, () => "U");
 	const [searchQuery, setSearchQuery] = useState("");
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [selectedIndex, setSelectedIndex] = useState(0);
@@ -63,23 +73,7 @@ export default function Topbar() {
 			router.replace("/auth/login");
 			return;
 		}
-
-		setUserInitial((user.name || user.email).charAt(0).toUpperCase());
 	}, [router]);
-
-	useEffect(() => {
-		function handleStorageChange() {
-			const user = getAuthenticatedUser();
-			setUserInitial(user ? (user.name || user.email).charAt(0).toUpperCase() : "U");
-		}
-
-		window.addEventListener("storage", handleStorageChange);
-		handleStorageChange();
-
-		return () => {
-			window.removeEventListener("storage", handleStorageChange);
-		};
-	}, []);
 
 	const menuItems = [
 		{
@@ -176,18 +170,7 @@ export default function Topbar() {
 					)}
 				</div>
 
-				<div className="relative">
-					<Button
-						icon="pi pi-bell"
-						text
-						rounded
-						severity="secondary"
-						className="text-white/80 hover:bg-white/10"
-					/>
-					<span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[0.7rem] font-bold text-white">
-						4
-					</span>
-				</div>
+				<Notifications onViewAll={() => router.push("/incidents")} />
 
 				<Avatar
 					label={userInitial}
